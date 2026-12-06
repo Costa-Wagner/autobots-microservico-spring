@@ -1,6 +1,6 @@
 # 📚 DSM – Desenvolvimento de Software Multiplataforma – FATEC/SJC
 
-Atividades práticas **ATV.I** a **ATV.IV** - Desenvolvimento Web III · Prof. Dr. Eng. Gerson Penha.
+Atividades práticas **ATV.I** a **ATV.V** - Desenvolvimento Web III · Prof. Dr. Eng. Gerson Penha.
 
 # 🚗 AutoBots – Automanager
 
@@ -23,6 +23,7 @@ Microsserviço REST para gestão de lojas de manutenção veicular e autopeças.
 | ATV.II | Maturidade REST: HATEOAS (RMM nível 3) | `atvii-entrega` |
 | ATV.III | Empresa, usuários, veículos, mercadorias, serviços e vendas | `atviii-entrega` |
 | ATV.IV | Segurança: autenticação e autorização com JWT | `atviv-entrega` |
+| ATV.V | APIs REST de consulta (micro-serviços) que consomem o automanager | `atvv-entrega` |
 
 ## 📑 Sumário
 
@@ -52,6 +53,7 @@ Microsserviço REST para gestão de lojas de manutenção veicular e autopeças.
 - [Estrutura de funcionamento da API](#-estrutura-de-funcionamento-da-api)
 - [Maturidade REST (RMM) e HATEOAS](#-maturidade-rest-rmm-e-hateoas)
 - [Segurança (JWT)](#-segurança-jwt)
+- [APIs de consulta (ATV.V)](#-apis-de-consulta-atvv)
 - [Endpoints](#-endpoints)
 - [Validações (cadastro)](#-validações-cadastro)
 - [Tratamento de erros](#-tratamento-de-erros)
@@ -274,6 +276,39 @@ As respostas de `GET` e `POST` com corpo trazem os links no campo `_links` (form
 ### Usuários do Runner
 Senha `123456` para todos: `admin` (usuário 4), `gerente` (5), `dompedrofuncionario` (1, vendedor), `dompedrocliente` (3) e `dompedrofornecedor` (2, sem acesso).
 
+## 🌐 APIs de consulta (ATV.V)
+
+Cinco micro-serviços REST, cada um em um projeto Maven próprio na pasta `apis/`. Todos consomem o `automanager` por HTTP e se protegem com o mesmo JWT.
+
+| API | Porta | Rota | Origem dos dados |
+|---|---|---|---|
+| `clientes` | 8081 | `GET /empresa/{id}/clientes` | `/empresa/{id}/usuario`, perfil CLIENTE |
+| `funcionarios` | 8082 | `GET /empresa/{id}/funcionarios` | `/empresa/{id}/usuario`, perfis VENDEDOR e GERENTE |
+| `catalogo` | 8083 | `GET /empresa/{id}/catalogo` | `/mercadoria` (só com estoque) e `/servico` |
+| `vendas` | 8084 | `GET /empresa/{id}/vendas?inicio=&fim=` | `/empresa/{id}/venda`, filtradas por `cadastro` |
+| `veiculos` | 8085 | `GET /empresa/{id}/veiculos?inicio=&fim=` | **API `vendas`**: veículos distintos das vendas |
+
+```
+Parceiro ──► clientes | funcionarios | catalogo | vendas ──► automanager (8080)
+Parceiro ──► veiculos ──► vendas ──► automanager
+```
+
+**Segurança.** Cada API valida a assinatura e a validade do JWT emitido pelo `automanager` (mesmo `jwt.secret`) e repassa o header `Authorization` à API ou ao serviço seguinte. Perfil e empresa continuam sendo decididos pelo `automanager`: o status 401, 403 ou 404 dele volta ao chamador com o mesmo corpo. O token é obtido em `POST /login` do `automanager`.
+
+**Saída.** O JSON do `automanager` sem `credenciais` e sem os `links` HATEOAS (que apontam para URLs internas).
+
+**Regras.**
+- Cliente é o usuário com perfil CLIENTE; funcionário é VENDEDOR ou GERENTE (o ADMIN fica de fora).
+- Mercadoria disponível é a de `quantidade > 0`; todo serviço é listado. `Servico` ganhou o campo `cadastro` (preenchido no POST).
+- `inicio` e `fim` (`yyyy-MM-dd`) são opcionais e inclusivos, no fuso America/Sao_Paulo. Data inválida ou `inicio` depois de `fim` devolve 400.
+- Veículos atendidos são os que constam em vendas da empresa, com o dono (`cliente`) e a quantidade de `atendimentos`.
+
+**Erros das APIs.** 400 (parâmetro inválido), 401 (sem token ou token inválido), repasse de 403 e 404 do `automanager`, 503 (serviço de destino fora do ar ou lento: `Serviço automanager indisponível` ou `Serviço de vendas indisponível`) e 500 (erro não previsto). Timeouts: 3 s de conexão e 10 s de leitura.
+
+**Como executar.** Suba o `automanager` e depois cada API, cada uma em um terminal, a partir da própria pasta (`apis/clientes`, `apis/funcionarios` etc.), com `./mvnw clean spring-boot:run`.
+
+**Limitações das APIs.** O segredo do JWT se repete em cada `application.properties`; o token repassado expira em 10 minutos; sem cache, paginação ou refresh de token; `veiculos` depende de `vendas` estar no ar; o resultado de cada API respeita o que o perfil do chamador enxerga no `automanager` (o vendedor vê só as suas vendas, por exemplo).
+
 ## 🔌 Endpoints
 
 ### Empresa (`/empresa`)
@@ -418,7 +453,8 @@ POST /empresa/1/venda
 
 Testes manuais contra a API em execução, uma requisição por vez, conferindo status e corpo.
 
-- **ATV.IV:** T109 a T178 em [docs/testes.md](docs/testes.md). Todos aprovados. As chamadas usam token (login por perfil).
+- **ATV.V:** T179 a T227 em [docs/testes.md](docs/testes.md), automatizados por `apis/testar-apis.sh`.
+- **ATV.IV:** T109 a T178 em [docs/testes-atviv.md](docs/testes-atviv.md). Todos aprovados. As chamadas usam token (login por perfil).
 - **ATV.III:** T34 a T108b em [docs/testes-atviii.md](docs/testes-atviii.md), válidos para a tag `atviii-entrega`.
 - **ATV.I e ATV.II:** T01 a T33 (cliente) em [docs/testes-atvii.md](docs/testes-atvii.md), válidos para a tag `atvii-entrega`.
 
@@ -436,7 +472,7 @@ Testes manuais contra a API em execução, uma requisição por vez, conferindo 
 
 | Sistema | Situação |
 |---|---|
-| Windows (desenvolvimento) | Testes T34 a T108b (ATV.III) e T109 a T178 (ATV.IV) |
+| Windows (desenvolvimento) | Testes T34 a T108b (ATV.III), T109 a T178 (ATV.IV) e T179 a T227 (ATV.V) |
 | Ubuntu 24.04 (WSL2) | Build com `./mvnw clean package` e amostra dos testes (T35, T54b, T76b, T104i) |
 
 O `mvnw` é versionado com permissão de execução e quebra de linha LF (`.gitattributes`). No Linux basta ter o Java 17 e o Git.
