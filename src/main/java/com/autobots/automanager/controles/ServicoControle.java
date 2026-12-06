@@ -1,6 +1,7 @@
 package com.autobots.automanager.controles;
 import com.autobots.automanager.configuracao.Regras;
 
+import java.util.Date;
 import java.util.List;
 
 import javax.validation.Valid;
@@ -60,6 +61,7 @@ public class ServicoControle {
 	public ResponseEntity<Servico> cadastrar(@PathVariable long empresaId, @Valid @RequestBody Servico servico) {
 		Empresa empresa = buscador.empresa(empresaId);
 		servico.setId(null);
+		servico.setCadastro(new Date());
 		empresa.getServicos().add(servico);
 		Empresa salva = repositorio.save(empresa);
 		List<Servico> lista = salva.getServicos();

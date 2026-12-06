@@ -36,4 +36,6 @@ public class Servico extends RepresentationModel<Servico> {
 	private Double valor;
 	@Column
 	private String descricao;
+	@Column
+	private Date cadastro;
 }

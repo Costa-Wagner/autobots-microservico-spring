@@ -162,10 +162,12 @@ public class AutomanagerApplication {
 			trocaRodas.setNome("Troca de rodas");
 			trocaRodas.setDescricao("Troca das rodas do carro por novas");
 			trocaRodas.setValor(50.0);
+			trocaRodas.setCadastro(new Date());
 			Servico alinhamento = new Servico();
 			alinhamento.setNome("Alinhamento de rodas");
 			alinhamento.setDescricao("Alinhamento das rodas do carro");
 			alinhamento.setValor(50.0);
+			alinhamento.setCadastro(new Date());
 			empresa.getServicos().add(trocaRodas);
 			empresa.getServicos().add(alinhamento);
 
